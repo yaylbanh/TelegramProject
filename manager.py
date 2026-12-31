@@ -1,5 +1,6 @@
 from core import *
 import sys,traceback
+import bot as tgbot
 from PySide6.QtCore import Qt,QTimer,QLockFile,QUrl
 from PySide6.QtGui import QDesktopServices,QFont,QColor,QIcon
 from PySide6.QtWidgets import *
@@ -69,7 +70,7 @@ def fill(t,headers,rows):
     for i,vals in enumerate(rows):
         for j,v in enumerate(vals):
             a=QTableWidgetItem(str(v));a.setToolTip(str(v))
-            for term,color in [('Kiểm tra Ko-fi','#7fc4ff'),('Hàng tháng','#7fc4ff'),('Loại khỏi','#ff9494'),('Thêm vào kênh','#f5c679'),('Thêm lại','#f5c679'),('Cần xác minh','#f5c679'),('Cần loại','#ff9494'),('Loại sau','#ff9494'),('Đã hết','#ff9494'),('Còn hạn','#5ce1bb'),('Chờ','#f5c679'),('Nhắc','#ffa76d'),('Bỏ qua','#ff9696'),('Sắp hết','#f3cd73'),('Đã vào','#61deca'),('Khẩn','#ff9797')]:
+            for term,color in [('Duyệt vào','#5ce1bb'),('Gửi link','#f5c679'),('Kiểm tra Ko-fi','#7fc4ff'),('Hàng tháng','#7fc4ff'),('Loại khỏi','#ff9494'),('Thêm vào kênh','#f5c679'),('Thêm lại','#f5c679'),('Cần xác minh','#f5c679'),('Cần loại','#ff9494'),('Loại sau','#ff9494'),('Đã hết','#ff9494'),('Còn hạn','#5ce1bb'),('Chờ','#f5c679'),('Nhắc','#ffa76d'),('Bỏ qua','#ff9696'),('Sắp hết','#f3cd73'),('Đã vào','#61deca'),('Khẩn','#ff9797')]:
                 if str(v).startswith(term):a.setForeground(QColor(color));break
             t.setItem(i,j,a)
     t.resizeColumnsToContents()
@@ -110,19 +111,147 @@ def export(s,path):
         sheet('Giao dịch',txhead+['Bắt đầu','Hạn ban đầu'],tx)
         sheet('Hoàn tiền',['Ngày hoàn','Mã khách','Mã giao dịch','USD'],refunds)
 short={'Kiểm tra Ko-fi':'Kiểm tra Ko-fi','Chờ liên kết':'Cần xác minh','Chờ thêm vào kênh':'Thêm vào kênh','Cần thêm lại':'Thêm lại vào kênh','Nhắc 3 ngày':'Nhắc gia hạn','Nhắc 1 ngày':'Nhắc gia hạn','Cần loại khỏi kênh':'Loại khỏi kênh','Loại sau hoàn tiền':'Loại khỏi kênh'}
-pages=['Màn hình chính','Khách hàng','Nhập Ko-fi','Giao dịch','Doanh thu','Mẫu tin nhắn','Cài đặt']
+pages=['Màn hình chính','Khách hàng','Nhập Ko-fi','Giao dịch','Doanh thu','Mẫu tin nhắn','Cài đặt','Bot Telegram']
+invite=['Hi {name}! Here is your private VIP link for {channel}:\n{link}\nOpen it and tap Request to Join. The link is only for you, please do not share it. I will approve you as soon as I see your request.','Olá, {name}! Aqui está o seu link VIP exclusivo do {channel}:\n{link}\nAbra e toque em Solicitar entrada. O link é só seu, por favor não compartilhe. Vou aprovar assim que receber seu pedido.','¡Hola, {name}! Este es tu enlace VIP privado de {channel}:\n{link}\nÁbrelo y toca Solicitar unirse. El enlace es solo para ti, por favor no lo compartas. Te aprobaré en cuanto vea tu solicitud.']
+entering=('Chờ liên kết','Chờ thêm vào kênh','Cần thêm lại')
 class Main(QWidget):
     def __init__(self,store):
-        super().__init__();self.store=store;self.setWindowTitle('TRI VIP Manager   |   Truong Reino Imortal');self.resize(1080,700)
+        super().__init__();self.store=store;self.token='';self.worker=None;self.botstate='chưa cài';self.inbox=[];self.setWindowTitle('TRI VIP Manager   |   Truong Reino Imortal');self.resize(1080,700)
         h=QHBoxLayout(self);h.setContentsMargins(12,12,12,12)
         self.body=QVBoxLayout();self.body.setContentsMargins(18,12,14,9);self.body.setSpacing(15);h.addLayout(self.body,1)
-        self.showpage(0);self.timer=QTimer(self);self.timer.timeout.connect(self.tick);self.timer.start(60000);self.last=''
+        self.showpage(0);self.timer=QTimer(self);self.timer.timeout.connect(self.tick);self.timer.start(60000);self.last='';self.drainer=QTimer(self);self.drainer.timeout.connect(self.drain)
     @property
     def s(self):return self.store.s
     def tick(self):
         if self.last!=today():
             self.last=today();self.store.backup('ngay')
         if self.index in [0,1,4] and not QApplication.activeModalWidget():self.refresh(True)
+    def startbot(self,token):
+        self.stopbot();self.token=token
+        if not token:return
+        self.botstate='đang kết nối';self.worker=w=tgbot.Worker(token)
+        w.got.connect(lambda ups,saved,w=w:self.inbox.append((w,ups,saved)),Qt.QueuedConnection);w.status.connect(lambda t,w=w:self.botnote(w,t),Qt.QueuedConnection)
+        w.start();self.drainer.start(400)
+    def stopbot(self):
+        if self.worker:self.worker.stop()
+        self.worker=None;self.inbox=[];self.token='';self.botstate='chưa cài';self.drainer.stop()
+    def botnote(self,w,t):
+        if w is self.worker and t!=self.botstate:
+            self.botstate=t
+            if self.index==0:self.refresh(True)
+            elif self.index==7:self.botlabel.setText('Trạng thái: '+t)
+    def drain(self):
+        # Đợi đóng hết hộp thoại rồi mới ghi, tránh đè lên thay đổi đang nhập.
+        while self.inbox and not QApplication.activeModalWidget():
+            w,ups,saved=self.inbox.pop(0)
+            if w is not self.worker:continue
+            s=copy.deepcopy(self.s);old=len(s['bot']['requests'])
+            try:
+                if ingest(s,ups):
+                    self.store.save(s,'Bot: có khách xin vào kênh' if len(s['bot']['requests'])>old else 'Bot: cập nhật từ Telegram')
+                    if self.index==0:self.refresh(True)
+                    elif self.index==7 and not self.tokenbox.text():self.showpage(7)
+                    if len(s['bot']['requests'])>old:QApplication.alert(self)
+            except Exception:
+                # Chưa lưu được thì không báo đã nhận; mở lại app sẽ lấy lại.
+                self.stopbot();self.botstate='đã dừng do lỗi lưu';raise
+            saved.set()
+    def call(self,method,**args):
+        require(self.token,'Chưa cài bot. Vào Mục khác > Bot Telegram.')
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:return tgbot.api(self.token,method,**args)
+        finally:QApplication.restoreOverrideCursor()
+    def ready(self,c):return bool(self.token and 0<=c<3 and self.s['bot']['chats'][c])
+    def makelink(self,k,c):
+        require(self.ready(c),'Kênh này chưa gắn bot. Vào Mục khác > Bot Telegram.')
+        a=self.s['people'][k]['subs'].get(str(c));require(a and a['end']>today(),'Khách chưa có gói còn hạn ở kênh này')
+        require(not a['joined'],'Khách đã ở trong kênh')
+        url=self.call('createChatInviteLink',chat_id=self.s['bot']['chats'][c],name=k,creates_join_request=True)['invite_link']
+        self.change('Tạo link mời '+k,lambda s:s['bot']['links'].__setitem__(url,dict(id=k,ch=c,at=stamp())))
+        return url
+    def revoke(self,c,url):
+        try:self.call('revokeChatInviteLink',chat_id=self.s['bot']['chats'][c],invite_link=url)
+        except tgbot.BotError:info('Chưa hủy được link cũ trên Telegram. Người bấm link đó vẫn phải chờ ông duyệt.')
+    def sendlink(self,k,c):
+        url=linkof(self.s,k,c) or self.makelink(k,c);p=self.s['people'][k]
+        d,l=dialog('Link mời  /  '+k,620);lang=combo(langs,langs.index(p['lang']) if p['lang'] in langs else c);l.addLayout(row(lang,None))
+        box=QPlainTextEdit();box.setMinimumHeight(150);l.addWidget(box)
+        def render():box.setPlainText(invite[lang.currentIndex()].format(name=name(p),channel=self.s['plans'][c],link=url))
+        lang.currentIndexChanged.connect(render);render()
+        l.addWidget(lab('Gửi tin này cho khách qua email hoặc Ko-fi. Khách bấm link thì màn hình chính hiện “Duyệt vào kênh”.','sub'))
+        def renew():
+            if ask('Hủy link này và tạo link mới?'):
+                d.accept();self.revoke(c,url);self.change('Hủy link mời '+k,lambda s:s['bot']['links'].pop(url,None));self.sendlink(k,c)
+        l.addLayout(row(btn('Copy email khách',lambda:clip(p['email'])),btn('Đổi link khác',renew),None,btn('Copy tin nhắn',lambda:clip(box.toPlainText()),'primary')));d.exec()
+    def review(self,k,c):
+        p=self.s['people'][k];rs=asking(self.s,k,c);d,l=dialog('Duyệt vào kênh  /  '+k)
+        l.addWidget(lab(f"{name(p)} · {p['email']}\n{self.s['plans'][c]}"))
+        if len(rs)>1:l.addWidget(lab(f'Có {len(rs)} người cùng bấm link này. Hỏi lại khách trước, chỉ duyệt một người.','sub'))
+        if p['tid'] and any(r['uid']!=p['tid'] for r in rs):l.addWidget(lab('Có tài khoản khác với Telegram đã lưu của khách. Kiểm tra kỹ trước khi duyệt.','sub'))
+        for r in rs:
+            l.addLayout(row(lab(r['name']+(' · @'+r['user'] if r['user'] else '')+' · ID '+r['uid']),None,btn('Từ chối',lambda r=r:(d.accept(),self.refuse(r)),'danger'),btn('Duyệt',lambda r=r:(d.accept(),self.accept(r)),'primary')))
+        d.exec()
+    def forget(self,r):self.change('Bỏ yêu cầu vào kênh '+r['id'],lambda s:s['bot'].__setitem__('requests',[x for x in s['bot']['requests'] if x!=r]))
+    def answer(self,method,r):
+        # True nếu Telegram đã xử lý; False nếu yêu cầu không còn.
+        try:self.call(method,chat_id=self.s['bot']['chats'][r['ch']],user_id=int(r['uid']));return True
+        except tgbot.BotError as e:
+            if 'USER_ALREADY_PARTICIPANT' in str(e):return True
+            if 'HIDE_REQUESTER_MISSING' in str(e):return False
+            raise
+    def accept(self,r):
+        admit(copy.deepcopy(self.s),r)
+        url=linkof(self.s,r['id'],r['ch']);others=[x for x in asking(self.s,r['id'],r['ch']) if x!=r]
+        if not self.answer('approveChatJoinRequest',r):self.forget(r);info('Yêu cầu này không còn trên Telegram. Nhờ khách bấm lại link.');return
+        self.change('Duyệt '+r['id']+' vào '+self.s['plans'][r['ch']],lambda s:admit(s,r))
+        for x in others:
+            try:self.answer('declineChatJoinRequest',x)
+            except tgbot.BotError:info('Chưa từ chối được '+x['name']+'. Hãy từ chối tay trên Telegram.')
+        if url:self.revoke(r['ch'],url)
+        info(f"Đã cho {r['name']} vào {self.s['plans'][r['ch']]} và lưu Telegram vào {r['id']}.")
+    def refuse(self,r):
+        if ask('Từ chối '+r['name']+'?'):self.answer('declineChatJoinRequest',r);self.forget(r)
+    def kick(self,k,c,j):
+        p=self.s['people'][k];chat=self.s['bot']['chats'][c];uid=int(p['tid'])
+        if not ask(f"Loại {k} · {name(p)} khỏi {self.s['plans'][c]}?\nTelegram: {tg(p)} · ID {p['tid']}\nBot sẽ loại ngay. Khách gia hạn thì vào lại được bằng link mới."):return
+        status=self.call('getChatMember',chat_id=chat,user_id=uid)['status']
+        require(status not in ('creator','administrator'),'Đây là quản trị viên của kênh, bot không loại.')
+        if status not in ('left','kicked'):
+            self.call('banChatMember',chat_id=chat,user_id=uid)
+            try:self.call('unbanChatMember',chat_id=chat,user_id=uid,only_if_banned=True)
+            except tgbot.BotError:info('Đã loại khách nhưng chưa gỡ chặn. Khi khách gia hạn, hãy gỡ chặn trong danh sách của kênh.')
+        self.change('Bot loại '+k+' '+self.s['plans'][c],lambda s:complete(s,j))
+    def todo(self,k,c,typ):
+        if typ in entering:
+            if asking(self.s,k,c):return 'Duyệt vào kênh'
+            if self.ready(c):return 'Chờ khách bấm link' if linkof(self.s,k,c) else 'Gửi link mời'
+        return short[typ]
+    def botpage(self):
+        l=self.body;b=self.s['bot'];self.botlabel=lab('Trạng thái: '+self.botstate,'brand');l.addWidget(self.botlabel)
+        l.addWidget(lab('1.  Trong Telegram tìm @BotFather, gửi /newbot, đặt tên rồi copy token.\n2.  Dán token vào ô dưới và bấm Kết nối.\n3.  Thêm bot làm quản trị viên ở từng kênh VIP, bật quyền thêm thành viên và chặn người dùng.\n4.  Kênh sẽ tự hiện trong danh sách dưới. Chọn đúng kênh rồi bấm Lưu kênh. Chưa thấy kênh thì đăng một bài bất kỳ trong kênh đó.'))
+        self.tokenbox=QLineEdit();self.tokenbox.setEchoMode(QLineEdit.Password);self.tokenbox.setPlaceholderText('Đã lưu token. Chỉ dán khi muốn đổi bot.' if self.token else 'Dán token từ BotFather')
+        def connect():
+            t=self.tokenbox.text().strip();require(re.fullmatch(r'[0-9]+:[A-Za-z0-9_-]{30,}',t),'Token không đúng dạng. Copy lại từ BotFather.')
+            me=tgbot.api(t,'getMe');tgbot.savetoken(self.store.root,t);self.startbot(t);self.showpage(7);info('Đã kết nối @'+me['username'])
+        def off():
+            if self.token and ask('Tắt bot và xóa token khỏi máy này?'):tgbot.droptoken(self.store.root);self.stopbot();self.showpage(7)
+        l.addLayout(row(self.tokenbox,btn('Kết nối',connect,'primary'),btn('Tắt bot',off,'danger')))
+        ids=['']+list(b['seen']);ids+=[x for x in b['chats'] if x and x not in ids];boxes=[]
+        for i,t in enumerate(self.s['plans']):
+            w=combo(['— Chưa chọn —']+[b['seen'].get(x) or x for x in ids[1:]],ids.index(b['chats'][i]));boxes.append(w);l.addLayout(row(lab(t),w))
+        def save():
+            chosen=[ids[w.currentIndex()] for w in boxes];used=[x for x in chosen if x];require(used,'Chọn ít nhất một kênh');require(len(set(used))==len(used),'Mỗi gói phải là một kênh khác nhau')
+            me=self.call('getMe')['id']
+            for x in used:
+                m=self.call('getChatMember',chat_id=x,user_id=me)
+                require(m['status']=='administrator' and m.get('can_invite_users') and m.get('can_restrict_members'),(b['seen'].get(x) or x)+': bot cần là quản trị viên, có quyền thêm thành viên và chặn người dùng.')
+            def put(s):
+                s['bot']['chats']=chosen
+                for part in ('links',):s['bot'][part]={u:v for u,v in s['bot'][part].items() if chosen[v['ch']]==b['chats'][v['ch']]}
+                s['bot']['requests']=[r for r in s['bot']['requests'] if chosen[r['ch']]==b['chats'][r['ch']]]
+            self.change('Gắn bot vào kênh',put);info('Đã lưu. Bot sẵn sàng dùng.')
+        l.addLayout(row(None,btn('Lưu kênh',save,'primary')));l.addStretch()
+        l.addWidget(lab('Token được mã hóa trên máy này, không nằm trong bản sao lưu. Không gửi token cho ai. Bot chỉ nhận yêu cầu khi app đang mở; Telegram giữ yêu cầu chờ tối đa 24 giờ.','sub'))
     def change(self,label,func):
         s=copy.deepcopy(self.s);func(s);self.store.save(s,label);self.showpage(self.index)
     def showpage(self,i):
@@ -148,13 +277,14 @@ class Main(QWidget):
             self.refresh()
         elif i==2:self.importer()
         elif i==5:self.messages()
+        elif i==7:self.botpage()
         else:self.settings()
     def home(self):
         l=self.body;self.summary=lab('','sub');l.addWidget(self.summary)
         self.search=QLineEdit();self.search.setPlaceholderText('Tìm khách: tên, email, Telegram…');l.addWidget(self.search)
         self.grid=table();l.addWidget(self.grid,1);self.hint=lab('','sub');l.addWidget(self.hint)
         self.search.textChanged.connect(lambda:self.refresh());self.grid.cellDoubleClicked.connect(lambda *_:self.profile(self.key()))
-        l.addLayout(row(btn('Mở Telegram',self.telegram),btn('Soạn tin',self.message),btn('Gia hạn',lambda:self.quick(*selected(self.grid,self.keys)[:2])),btn('Đánh dấu hàng tháng',self.monthly),None,btn('Xong việc này',self.finish,'primary')))
+        l.addLayout(row(btn('Mở Telegram',self.telegram),btn('Soạn tin',self.message),btn('Link mời',lambda:self.sendlink(*selected(self.grid,self.keys)[:2])),btn('Gia hạn',lambda:self.quick(*selected(self.grid,self.keys)[:2])),btn('Đánh dấu hàng tháng',self.monthly),None,btn('Xong việc này',self.finish,'primary')))
         self.refresh()
     def monthly(self):
         k,c,_=selected(self.grid,self.keys);a=self.s['people'][k]['subs'].get(str(c));require(a,'Khách chưa có gói')
@@ -176,12 +306,12 @@ class Main(QWidget):
                 c=int(c);j=jobs.get((k,c));live=bool(a) and a['end']>today()
                 if live:active.add(k)
                 if not (j or live or query):continue
-                r=[short[j[2]] if j else '—',name(p),s['plans'][c] if a else '—',('Hàng tháng' if a.get('auto') else 'Mua lẻ') if a else '—',tg(p),a.get('end','—'),(f"{(date.fromisoformat(a['end'])-now().date()).days} ngày" if live else 'Tới kỳ thu' if a.get('auto') else 'Đã hết hạn') if a else 'Chưa có gói']
+                r=[self.todo(k,c,j[2]) if j else '—',name(p),s['plans'][c] if a else '—',('Hàng tháng' if a.get('auto') else 'Mua lẻ') if a else '—',tg(p),a.get('end','—'),(f"{(date.fromisoformat(a['end'])-now().date()).days} ngày" if live else 'Tới kỳ thu' if a.get('auto') else 'Đã hết hạn') if a else 'Chưa có gói']
                 if query and query not in (' '.join(r)+' '+k+' '+' '.join(str(p[f]) for f in ('email','tid','user','display','note'))).lower():continue
-                out.append((not j,a.get('end','9999'),k,c,j,r))
+                out.append((0 if r[0]=='Duyệt vào kênh' else 1 if j else 2,a.get('end','9999'),k,c,j,r))
         out.sort(key=lambda x:x[:4])
         month=today()[:7];net=sum(t['amt'] for t in s['tx'] if t['at'].startswith(month))-sum(a['amt'] for t in s['tx'] for a in t['refunds'] if a['at'].startswith(month))
-        self.summary.setText(f'{len(jobs)} việc cần làm     ·     {len(active)} khách còn hạn     ·     Tháng này thu {usd(net)}')
+        self.summary.setText(f'{len(jobs)} việc cần làm     ·     {len(active)} khách còn hạn     ·     Tháng này thu {usd(net)}     ·     Bot: {self.botstate}')
         self.keys=[(k,c,j) for _,_,k,c,j,_ in out];return [x[-1] for x in out]
     def metrics(self,items):
         clear(self.cards)
@@ -242,15 +372,20 @@ class Main(QWidget):
     def quick(self,key=None,c=0):
         d,l=dialog('Gia hạn  /  '+key if key else 'Khách mới');f=form(l)
         mail=QLineEdit();mail.setPlaceholderText('Email khách dùng để trả tiền');nm=QLineEdit()
-        tele=QLineEdit();tele.setPlaceholderText('@username, hoặc tên hiển thị nếu không có')
+        tele=QLineEdit();tele.setPlaceholderText('Để trống nếu dùng link mời của bot')
         channel=combo(self.s['plans']);plan=combo(['1 tháng','3 tháng']);amt=QLineEdit();ref=QLineEdit();paid=QLineEdit(now().strftime('%d/%m/%Y'))
         for t,w in [('Email Ko-fi',mail),('Tên khách',nm),('Telegram',tele),('Kênh VIP',channel),('Gói',plan),('Số tiền USD',amt),('Ngày trả tiền',paid),('Mã giao dịch Ko-fi',ref)]:f.addRow(t,w)
-        joined=QCheckBox('Tôi đã thêm khách vào kênh Telegram');joined.setChecked(True);l.addWidget(joined)
+        joined=QCheckBox('Tôi đã thêm khách vào kênh Telegram');l.addWidget(joined)
         auto=QCheckBox('Khách đăng ký hàng tháng trên Ko-fi');l.addWidget(auto)
         l.addWidget(lab('Kiểm tra tiền trong Ko-fi trước. Khách cũ thì nhập cùng email, tool tự cộng thêm hạn.','sub'))
         if key:
             p=self.s['people'][key];mail.setText(p['email']);nm.setText(p['name']);nm.setReadOnly(True);channel.setCurrentIndex(max(c,0))
             tele.setText('@'+p['user'] if p['user'] else p['tid'] or p['display'])
+        def access():
+            # Kênh có bot thì khách vào bằng link, không cần tick sẵn.
+            old=self.s['people'][key]['subs'].get(str(channel.currentIndex()),{}) if key else {}
+            joined.setChecked(old.get('joined',False) or not self.ready(channel.currentIndex()))
+        channel.currentIndexChanged.connect(access);access()
         def suggest():amt.setText(f"{price(self.s,channel.currentIndex(),[1,3][plan.currentIndex()])/100:.2f}")
         channel.currentIndexChanged.connect(suggest);plan.currentIndexChanged.connect(suggest);suggest()
         a=self.s['people'][key]['subs'].get(str(c),{}) if key else {}
@@ -267,6 +402,7 @@ class Main(QWidget):
             if old and not ask(f'{k} · {name(s["people"][k])} là khách cũ.\nGhi thêm {plan.currentText()} {channel.currentText()}, hạn mới {end}?'):return
             self.store.save(s,('Gia hạn nhanh ' if old else 'Khách mới ')+k+' '+ref.text().strip());d.accept();self.showpage(0)
             info(f'Đã lưu {k} · {name(s["people"][k])}\n{channel.currentText()} · hết hạn {end}')
+            if self.ready(c) and end>today() and not s['people'][k]['subs'][str(c)]['joined']:self.sendlink(k,c)
         l.addLayout(row(None,btn('Lưu',save,'primary')));d.exec()
     def edit(self,key=None):
         p=self.s['people'].get(key,{})
@@ -346,6 +482,9 @@ class Main(QWidget):
     def finish(self):
         k,c,j=selected(self.grid,self.keys);require(j,'Khách này chưa có việc cần làm.');typ=j[2]
         if typ=='Kiểm tra Ko-fi':self.checkkofi(k,c);return
+        if typ in entering and asking(self.s,k,c):self.review(k,c);return
+        if typ in entering and self.ready(c):self.sendlink(k,c);return
+        if typ in ('Cần loại khỏi kênh','Loại sau hoàn tiền') and self.ready(c) and self.s['people'][k]['tid']:self.kick(k,c,j);return
         if typ=='Chờ liên kết':self.profile(k);return
         p=self.s['people'][k];extra=[self.s['plans'][int(i)] for i,a in p['subs'].items() if int(i)!=c and a['end']>today()]
         text=f"{typ}   /   {k} · {name(p)}\nChỉ xử lý {self.s['plans'][c]}."
@@ -466,7 +605,10 @@ def main():
         with (root/'errors.log').open('a',encoding='utf8') as log:traceback.print_exception(typ,e,tb,file=log)
         QMessageBox.warning(app.activeWindow(),'Kiểm tra dữ liệu',str(e)[:500])
     sys.excepthook=err
-    store=Store(root);w=Main(store);w.resize(min(1080,app.primaryScreen().availableGeometry().width()-40),min(700,app.primaryScreen().availableGeometry().height()-70));w.show();QTimer.singleShot(300,w.tick);app.exec();store.db.close();lock.unlock()
+    store=Store(root);w=Main(store);w.resize(min(1080,app.primaryScreen().availableGeometry().width()-40),min(700,app.primaryScreen().availableGeometry().height()-70));w.show();QTimer.singleShot(300,w.tick)
+    try:w.startbot(tgbot.loadtoken(root))
+    except tgbot.BotError as e:w.botstate='cần nhập lại token';w.refresh();info(e)
+    app.exec();w.stopbot();store.db.close();lock.unlock()
 if __name__=='__main__':main()
 
 

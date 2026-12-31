@@ -45,11 +45,13 @@ def upgrade(s):
     if 'prices3' not in s:
         s['prices3']=['7.99']*3
         if s.get('prices')==['4.99','2.99','2.99']:s['prices']=['2.99']*3
+    s.setdefault('bot',dict(chats=['','',''],seen={},links={},requests=[]))
     return s
 def price(s,ch,m):
     return cents(s['prices3'][ch]) if m==3 else cents(s['prices'][ch])*m
 def check(s):
     require(len(s.get('prices3',[0]*3))==3,'Thiếu cấu hình giá 3 tháng')
+    if 'bot' in s:require(len(s['bot']['chats'])==3 and all(l['id'] in s['people'] and l['ch'] in range(3) for l in [*s['bot']['links'].values(),*s['bot']['requests']]),'Dữ liệu bot lỗi')
     require(s.get('version')==1 and initial().keys()<=s.keys(),'Không phải bản sao TRI V1')
     require(len(s['plans'])==len(s['prices'])==len(s['templates'])==3 and all(len(a)==8 for a in s['templates']),'Thiếu cấu hình')
     require(all(t['id'] in s['people'] and t['ch'] in range(3) and t['end'] for t in s['tx']),'Dữ liệu giao dịch lỗi')
@@ -136,18 +138,49 @@ def find(s,mail,tele):
     require(not (a and b and a!=b),f'Email thuộc {a} nhưng Telegram thuộc {b}. Kiểm tra lại.')
     return a or b
 def quick(s,nm,mail,tele,ch,m,amt,ref,joined=True,key=None,auto=None,at=None):
-    f,v=contact(tele);require(mail.strip(),'Nhập email Ko-fi');require(v,'Nhập Telegram của khách')
+    f,v=contact(tele);require(mail.strip(),'Nhập email Ko-fi');require(v or not joined,'Nhập Telegram của khách, hoặc bỏ tick đã thêm vào kênh')
     old=find(s,mail,tele);require(not key or old in (None,key),f'Thông tin này thuộc khách {old}. Kiểm tra lại.');key=key or old
     p=dict(s['people'][key]) if key else dict(lang=langs[ch])
-    for k,x in [('email',mail.strip().lower()),(f,v)]:
+    for k,x in [('email',mail.strip().lower())]+([(f,v)] if v else []):
         require(not p.get(k) or p[k].lower()==x.lower(),f'{key} đang có thông tin khác: {p.get(k)}. Mở hồ sơ để kiểm tra trước.')
         p[k]=p.get(k) or x
     p['name']=p.get('name') or nm
-    key=person(s,p,key);verify(s['people'][key])
+    key=person(s,p,key)
+    if v:verify(s['people'][key])
     pay(s,key,ch,at or stamp(),amt,ref,m);a=s['people'][key]['subs'][str(ch)]
     if joined:a['joined']=a['ever']=True
     if auto is not None:a['auto']=auto
     return key
+def linkof(s,key,ch):
+    return next((u for u,l in s['bot']['links'].items() if l['id']==key and l['ch']==ch),'')
+def asking(s,key,ch):
+    return [r for r in s['bot']['requests'] if r['id']==key and r['ch']==ch]
+def ingest(s,updates):
+    # Ghi nhận tin từ Telegram. Trả về True nếu dữ liệu thay đổi.
+    b=s['bot'];before=json.dumps(b,sort_keys=True)
+    for u in updates:
+        if 'chat_join_request' in u:
+            q=u['chat_join_request'];l=b['links'].get((q.get('invite_link') or {}).get('invite_link'));who=q['from']
+            if not l or b['chats'][l['ch']]!=str(q['chat']['id']):continue
+            nm=' '.join(x for x in (who.get('first_name',''),who.get('last_name','')) if x)
+            b['requests']=[r for r in b['requests'] if not (r['uid']==str(who['id']) and r['ch']==l['ch'])]
+            b['requests'].append(dict(id=l['id'],ch=l['ch'],uid=str(who['id']),name=nm,user=who.get('username',''),at=stamp()))
+        elif 'my_chat_member' in u:
+            q=u['my_chat_member'];chat=q['chat']
+            if chat['type'] in ('channel','supergroup'):
+                if q['new_chat_member']['status']=='administrator':b['seen'][str(chat['id'])]=chat.get('title','')
+                else:b['seen'].pop(str(chat['id']),None)
+        elif 'channel_post' in u:
+            chat=u['channel_post']['chat'];b['seen'][str(chat['id'])]=chat.get('title','')
+    return json.dumps(b,sort_keys=True)!=before
+def admit(s,r):
+    # Đúng khách đã được duyệt: lưu Telegram vào hồ sơ, đánh dấu đã vào kênh, bỏ link.
+    key,ch=r['id'],r['ch'];a=s['people'][key]['subs'].get(str(ch))
+    require(a and a['end']>today(),'Gói của khách không còn hạn. Hãy gia hạn trước.')
+    person(s,dict(s['people'][key],tid=r['uid'],user=r['user'],display=r['name']),key);verify(s['people'][key])
+    a=s['people'][key]['subs'][str(ch)];a['joined']=a['ever']=True;b=s['bot']
+    b['requests']=[x for x in b['requests'] if not (x['id']==key and x['ch']==ch)]
+    b['links']={u:l for u,l in b['links'].items() if not (l['id']==key and l['ch']==ch)}
 def refund(s,t,n,remove=False):
     left=t['amt']-sum(a['amt'] for a in t['refunds'])
     require(0<n<=left,'Số hoàn vượt số dư giao dịch hoặc bằng 0')

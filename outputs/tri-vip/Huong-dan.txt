@@ -1,6 +1,6 @@
-TRI VIP MANAGER 1.0  |  Truong Reino Imortal
+TRI VIP MANAGER 1.1  |  Truong Reino Imortal
 
-Mở TRI-VIP-Manager.exe. Không cần đăng nhập. Ứng dụng không tự kết nối Ko-fi, PayPal hoặc Telegram. Nút Mở Telegram chuyển sang ứng dụng Telegram, không gửi tin nhắn.
+Mở TRI-VIP-Manager.exe. Không cần đăng nhập. Ứng dụng không kết nối Ko-fi hoặc PayPal. Chỉ kết nối Telegram khi ông cài bot. Không tự gửi tin nhắn cho khách.
 
 CÁCH NHANH (NÊN DÙNG)
 1. Khách nhắn Telegram: mở Ko-fi kiểm tra đúng email và đã nhận tiền.
@@ -8,6 +8,13 @@ CÁCH NHANH (NÊN DÙNG)
 3. Bấm + Khách mới, điền một bảng rồi Lưu. Ngày trả tiền xem trên Ko-fi. Khách cũ gia hạn thì chọn khách rồi bấm Gia hạn.
 4. Mỗi sáng mở app: khách cần xử lý nằm trên cùng. Làm trên Telegram xong thì bấm Xong việc này.
 5. Khách đăng ký hàng tháng trên Ko-fi: tick ô hàng tháng, hoặc chọn khách rồi bấm Đánh dấu hàng tháng. Tool không nhắc nhắn khách. Tới kỳ sẽ hiện Kiểm tra Ko-fi: bấm Xong việc này rồi chọn Đã thu tiền, Khách đã hủy hoặc Để sau.
+
+BOT TELEGRAM (KHÔNG BẮT BUỘC)
+• Cài một lần ở Mục khác > Bot Telegram, làm theo 4 bước trên màn hình. Không gửi token cho ai.
+• Khách mới: để trống ô Telegram, bỏ tick đã thêm vào kênh, bấm Lưu. Tool tạo link riêng, ông copy tin nhắn gửi khách.
+• Khách bấm link: màn hình chính hiện Duyệt vào kênh. Bấm Xong việc này, xem đúng người rồi Duyệt. Tool lưu Telegram vào hồ sơ và hủy link.
+• Hết hạn: chọn khách, bấm Xong việc này rồi xác nhận, bot loại khách theo Telegram ID. Hồ sơ không có Telegram ID thì loại tay.
+• App phải đang mở để nhận yêu cầu. Telegram giữ yêu cầu chờ tối đa 24 giờ. Quá lâu thì nhờ khách hủy yêu cầu và bấm lại link.
 Phần dưới là cách làm chi tiết khi cần.
 
 LẦN ĐẦU
