@@ -69,7 +69,7 @@ def fill(t,headers,rows):
     for i,vals in enumerate(rows):
         for j,v in enumerate(vals):
             a=QTableWidgetItem(str(v));a.setToolTip(str(v))
-            for term,color in [('Loại khỏi','#ff9494'),('Thêm vào kênh','#f5c679'),('Thêm lại','#f5c679'),('Cần xác minh','#f5c679'),('Cần loại','#ff9494'),('Loại sau','#ff9494'),('Đã hết','#ff9494'),('Còn hạn','#5ce1bb'),('Chờ','#f5c679'),('Nhắc','#ffa76d'),('Bỏ qua','#ff9696'),('Sắp hết','#f3cd73'),('Đã vào','#61deca'),('Khẩn','#ff9797')]:
+            for term,color in [('Kiểm tra Ko-fi','#7fc4ff'),('Hàng tháng','#7fc4ff'),('Loại khỏi','#ff9494'),('Thêm vào kênh','#f5c679'),('Thêm lại','#f5c679'),('Cần xác minh','#f5c679'),('Cần loại','#ff9494'),('Loại sau','#ff9494'),('Đã hết','#ff9494'),('Còn hạn','#5ce1bb'),('Chờ','#f5c679'),('Nhắc','#ffa76d'),('Bỏ qua','#ff9696'),('Sắp hết','#f3cd73'),('Đã vào','#61deca'),('Khẩn','#ff9797')]:
                 if str(v).startswith(term):a.setForeground(QColor(color));break
             t.setItem(i,j,a)
     t.resizeColumnsToContents()
@@ -109,7 +109,7 @@ def export(s,path):
         sheet('Thành viên',['Mã','Tên','Email','Telegram ID','Username','Danh bạ','Quốc gia','Ngôn ngữ','Kênh','Hết hạn','Trạng thái','Telegram','Ghi chú'],members)
         sheet('Giao dịch',txhead+['Bắt đầu','Hạn ban đầu'],tx)
         sheet('Hoàn tiền',['Ngày hoàn','Mã khách','Mã giao dịch','USD'],refunds)
-short={'Chờ liên kết':'Cần xác minh','Chờ thêm vào kênh':'Thêm vào kênh','Cần thêm lại':'Thêm lại vào kênh','Nhắc 3 ngày':'Nhắc gia hạn','Nhắc 1 ngày':'Nhắc gia hạn','Cần loại khỏi kênh':'Loại khỏi kênh','Loại sau hoàn tiền':'Loại khỏi kênh'}
+short={'Kiểm tra Ko-fi':'Kiểm tra Ko-fi','Chờ liên kết':'Cần xác minh','Chờ thêm vào kênh':'Thêm vào kênh','Cần thêm lại':'Thêm lại vào kênh','Nhắc 3 ngày':'Nhắc gia hạn','Nhắc 1 ngày':'Nhắc gia hạn','Cần loại khỏi kênh':'Loại khỏi kênh','Loại sau hoàn tiền':'Loại khỏi kênh'}
 pages=['Màn hình chính','Khách hàng','Nhập Ko-fi','Giao dịch','Doanh thu','Mẫu tin nhắn','Cài đặt']
 class Main(QWidget):
     def __init__(self,store):
@@ -154,8 +154,20 @@ class Main(QWidget):
         self.search=QLineEdit();self.search.setPlaceholderText('Tìm khách: tên, email, Telegram…');l.addWidget(self.search)
         self.grid=table();l.addWidget(self.grid,1);self.hint=lab('','sub');l.addWidget(self.hint)
         self.search.textChanged.connect(lambda:self.refresh());self.grid.cellDoubleClicked.connect(lambda *_:self.profile(self.key()))
-        l.addLayout(row(btn('Mở Telegram',self.telegram),btn('Soạn tin',self.message),btn('Gia hạn',lambda:self.quick(*selected(self.grid,self.keys)[:2])),None,btn('Xong việc này',self.finish,'primary')))
+        l.addLayout(row(btn('Mở Telegram',self.telegram),btn('Soạn tin',self.message),btn('Gia hạn',lambda:self.quick(*selected(self.grid,self.keys)[:2])),btn('Đánh dấu hàng tháng',self.monthly),None,btn('Xong việc này',self.finish,'primary')))
         self.refresh()
+    def monthly(self):
+        k,c,_=selected(self.grid,self.keys);a=self.s['people'][k]['subs'].get(str(c));require(a,'Khách chưa có gói')
+        on=not a.get('auto')
+        if ask(f"{name(self.s['people'][k])} · {self.s['plans'][c]}\n"+('Đánh dấu khách đăng ký hàng tháng trên Ko-fi? Tới kỳ tool chỉ nhắc ông kiểm tra Ko-fi.' if on else 'Bỏ dấu hàng tháng?')):
+            self.change(('Đánh dấu' if on else 'Bỏ dấu')+' hàng tháng '+k,lambda s:s['people'][k]['subs'][str(c)].__setitem__('auto',on))
+    def checkkofi(self,k,c):
+        b=QMessageBox(self);b.setWindowTitle('Kiểm tra Ko-fi');b.setTextFormat(Qt.PlainText);p=self.s['people'][k]
+        b.setText(f"{name(p)} · {p['email']}\nMở Ko-fi xem kỳ {p['subs'][str(c)]['end']} đã thu tiền chưa?")
+        yes=b.addButton('Đã thu tiền',QMessageBox.YesRole);no=b.addButton('Khách đã hủy',QMessageBox.NoRole);later=b.addButton('Để sau',QMessageBox.RejectRole)
+        b.setDefaultButton(later);b.setEscapeButton(later);b.exec()
+        if b.clickedButton()==yes:self.quick(k,c)
+        elif b.clickedButton()==no:self.change('Khách hủy hàng tháng '+k,lambda s:s['people'][k]['subs'][str(c)].__setitem__('auto',False))
     def homerows(self):
         # Mọi khách trên một danh sách: việc cần làm lên đầu, rồi đến khách sắp hết hạn.
         s=self.s;query=self.search.text().strip().lower().lstrip('@');jobs={(j[0],j[1]):j for j in tasks(s)};out=[];active=set()
@@ -164,7 +176,7 @@ class Main(QWidget):
                 c=int(c);j=jobs.get((k,c));live=bool(a) and a['end']>today()
                 if live:active.add(k)
                 if not (j or live or query):continue
-                r=[short[j[2]] if j else '—',name(p),s['plans'][c] if a else '—',tg(p),a.get('end','—'),(f"{(date.fromisoformat(a['end'])-now().date()).days} ngày" if live else 'Đã hết hạn') if a else 'Chưa có gói']
+                r=[short[j[2]] if j else '—',name(p),s['plans'][c] if a else '—',('Hàng tháng' if a.get('auto') else 'Mua lẻ') if a else '—',tg(p),a.get('end','—'),(f"{(date.fromisoformat(a['end'])-now().date()).days} ngày" if live else 'Tới kỳ thu' if a.get('auto') else 'Đã hết hạn') if a else 'Chưa có gói']
                 if query and query not in (' '.join(r)+' '+k+' '+' '.join(str(p[f]) for f in ('email','tid','user','display','note'))).lower():continue
                 out.append((not j,a.get('end','9999'),k,c,j,r))
         out.sort(key=lambda x:x[:4])
@@ -181,7 +193,7 @@ class Main(QWidget):
     def refresh(self,keep=False):
         if self.index==0:
             now_key=self.keys[self.grid.currentRow()][:2] if keep and 0<=self.grid.currentRow()<len(self.keys) else None
-            rows=self.homerows();fill(self.grid,['Cần làm','Tên','Kênh','Telegram','Hết hạn','Còn lại'],rows)
+            rows=self.homerows();fill(self.grid,['Cần làm','Tên','Kênh','Loại','Telegram','Hết hạn','Còn lại'],rows)
             self.hint.setText('Làm xong trên Telegram rồi mới bấm “Xong việc này”. Nhấp đúp để mở hồ sơ.' if rows else 'Không tìm thấy khách.' if self.search.text().strip() else 'Chưa có khách. Khách trả tiền xong thì bấm “+ Khách mới”.')
             if now_key:
                 pos=next((n for n,x in enumerate(self.keys) if x[:2]==now_key),None)
@@ -231,18 +243,26 @@ class Main(QWidget):
         d,l=dialog('Gia hạn  /  '+key if key else 'Khách mới');f=form(l)
         mail=QLineEdit();mail.setPlaceholderText('Email khách dùng để trả tiền');nm=QLineEdit()
         tele=QLineEdit();tele.setPlaceholderText('@username, hoặc tên hiển thị nếu không có')
-        channel=combo(self.s['plans']);plan=combo(['1 tháng','3 tháng']);amt=QLineEdit();ref=QLineEdit()
-        for t,w in [('Email Ko-fi',mail),('Tên khách',nm),('Telegram',tele),('Kênh VIP',channel),('Gói',plan),('Số tiền USD',amt),('Mã giao dịch Ko-fi',ref)]:f.addRow(t,w)
+        channel=combo(self.s['plans']);plan=combo(['1 tháng','3 tháng']);amt=QLineEdit();ref=QLineEdit();paid=QLineEdit(now().strftime('%d/%m/%Y'))
+        for t,w in [('Email Ko-fi',mail),('Tên khách',nm),('Telegram',tele),('Kênh VIP',channel),('Gói',plan),('Số tiền USD',amt),('Ngày trả tiền',paid),('Mã giao dịch Ko-fi',ref)]:f.addRow(t,w)
         joined=QCheckBox('Tôi đã thêm khách vào kênh Telegram');joined.setChecked(True);l.addWidget(joined)
+        auto=QCheckBox('Khách đăng ký hàng tháng trên Ko-fi');l.addWidget(auto)
         l.addWidget(lab('Kiểm tra tiền trong Ko-fi trước. Khách cũ thì nhập cùng email, tool tự cộng thêm hạn.','sub'))
         if key:
             p=self.s['people'][key];mail.setText(p['email']);nm.setText(p['name']);nm.setReadOnly(True);channel.setCurrentIndex(max(c,0))
             tele.setText('@'+p['user'] if p['user'] else p['tid'] or p['display'])
         def suggest():amt.setText(f"{price(self.s,channel.currentIndex(),[1,3][plan.currentIndex()])/100:.2f}")
         channel.currentIndexChanged.connect(suggest);plan.currentIndexChanged.connect(suggest);suggest()
+        a=self.s['people'][key]['subs'].get(str(c),{}) if key else {}
+        if a.get('auto'):
+            # Khách hàng tháng: điền sẵn số tiền kỳ trước, ngày tới kỳ và mã tự đặt.
+            auto.setChecked(True);due=min(a['end'],today());paid.setText(date.fromisoformat(due).strftime('%d/%m/%Y'))
+            last=next((t for t in reversed(self.s['tx']) if t['id']==key and t['ch']==c and not t['gift']),None)
+            if last:amt.setText(f"{last['amt']/100:.2f}")
+            ref.setText(f"KOFI-{key}-{c+1}-{a['end']}")
         def save():
             c=channel.currentIndex();s=copy.deepcopy(self.s);old=key or find(s,mail.text(),tele.text())
-            k=quick(s,nm.text(),mail.text(),tele.text(),c,[1,3][plan.currentIndex()],cents(amt.text()),ref.text(),joined.isChecked(),key)
+            k=quick(s,nm.text(),mail.text(),tele.text(),c,[1,3][plan.currentIndex()],cents(amt.text()),ref.text(),joined.isChecked(),key,auto.isChecked(),stamp() if when(paid.text(),7,'DMY')[:10]==today() else when(paid.text(),7,'DMY'))
             end=s['people'][k]['subs'][str(c)]['end']
             if old and not ask(f'{k} · {name(s["people"][k])} là khách cũ.\nGhi thêm {plan.currentText()} {channel.currentText()}, hạn mới {end}?'):return
             self.store.save(s,('Gia hạn nhanh ' if old else 'Khách mới ')+k+' '+ref.text().strip());d.accept();self.showpage(0)
@@ -325,6 +345,7 @@ class Main(QWidget):
         if not QDesktopServices.openUrl(QUrl(url)):clip(tg(p));info('Không mở được. Đã sao chép '+tg(p))
     def finish(self):
         k,c,j=selected(self.grid,self.keys);require(j,'Khách này chưa có việc cần làm.');typ=j[2]
+        if typ=='Kiểm tra Ko-fi':self.checkkofi(k,c);return
         if typ=='Chờ liên kết':self.profile(k);return
         p=self.s['people'][k];extra=[self.s['plans'][int(i)] for i,a in p['subs'].items() if int(i)!=c and a['end']>today()]
         text=f"{typ}   /   {k} · {name(p)}\nChỉ xử lý {self.s['plans'][c]}."

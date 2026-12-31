@@ -58,6 +58,15 @@ with tempfile.TemporaryDirectory() as tmp:
     n=len(s['people']);quick(s,'','bo@example.org','Bo Silva',0,1,299,'Q5',True,k2);assert len(s['people'])==n
     try:quick(copy.deepcopy(s),'','ana@example.org','Bo Silva',0,1,299,'Q6',True,k2);raise AssertionError
     except ValueError:pass
+    # Khách hàng tháng: không nhắc trước hạn, tới kỳ chỉ báo kiểm tra Ko-fi
+    s=initial();back=lambda n:(now()-timedelta(days=n)).isoformat(' ');types=lambda:[t[2] for t in tasks(s)]
+    k=quick(s,'E','e@example.org','@eb_vip',0,1,500,'M1',True,None,True,back(29));a=s['people'][k]['subs']['0'];a['end']=extend(today(),0,2);assert types()==[]
+    a['auto']=False;assert types()==['Nhắc 3 ngày'];a['auto']=True;a['end']=today();assert types()==['Kiểm tra Ko-fi']
+    try:complete(s,next(tasks(s)));raise AssertionError
+    except ValueError:pass
+    a['auto']=False;assert types()==['Cần loại khỏi kênh'];a['auto']=True
+    pay(s,k,0,stamp(),500,'M2');assert s['people'][k]['subs']['0']['auto'] and types()==[]
+    refund(s,s['tx'][-1],500,True);assert not s['people'][k]['subs']['0']['auto'] and types()==['Loại sau hoàn tiền']
     check(s);old=initial();assert 'prices3' not in old;check(old)
     k=k0
     for i in range(7):

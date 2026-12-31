@@ -5,8 +5,9 @@ Mở TRI-VIP-Manager.exe. Không cần đăng nhập. Ứng dụng không tự k
 CÁCH NHANH (NÊN DÙNG)
 1. Khách nhắn Telegram: mở Ko-fi kiểm tra đúng email và đã nhận tiền.
 2. Thêm khách vào đúng kênh trên Telegram.
-3. Bấm + Khách mới, điền một bảng rồi Lưu. Khách cũ gia hạn cũng dùng bảng này, nhập cùng email. Ngày thu là lúc bấm Lưu.
+3. Bấm + Khách mới, điền một bảng rồi Lưu. Ngày trả tiền xem trên Ko-fi. Khách cũ gia hạn thì chọn khách rồi bấm Gia hạn.
 4. Mỗi sáng mở app: khách cần xử lý nằm trên cùng. Làm trên Telegram xong thì bấm Xong việc này.
+5. Khách đăng ký hàng tháng trên Ko-fi: tick ô hàng tháng, hoặc chọn khách rồi bấm Đánh dấu hàng tháng. Tool không nhắc nhắn khách. Tới kỳ sẽ hiện Kiểm tra Ko-fi: bấm Xong việc này rồi chọn Đã thu tiền, Khách đã hủy hoặc Để sau.
 Phần dưới là cách làm chi tiết khi cần.
 
 LẦN ĐẦU

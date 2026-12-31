@@ -122,7 +122,7 @@ def pay(s,key,ch,at,amt,ref,m=1,days=0,gift=False,source='Tay',unique=False):
         s['tx'].append(t);return
     start=max(at[:10],old.get('end',''))
     end=extend(start,m,days)
-    p['subs'][c]=dict(end=end,last=at,joined=old.get('joined',False),ever=old.get('ever',False),since=old.get('since',at) if old.get('end','')>at[:10] else at,force=False)
+    p['subs'][c]=dict(end=end,last=at,joined=old.get('joined',False),ever=old.get('ever',False),since=old.get('since',at) if old.get('end','')>at[:10] else at,force=False,auto=old.get('auto',False))
     s['tx'].append(dict(id=key,ch=ch,ref=ref,at=at,start=start,end=end,amt=amt,gift=gift,refunds=[],source=source,m=m,days=days))
 def contact(x):
     x=re.sub(r'^(https?://)?t\.me/','@',x.strip())
@@ -135,7 +135,7 @@ def find(s,mail,tele):
     b=next((k for k,p in s['people'].items() if f!='display' and v and p[f].lower()==v.lower()),None)
     require(not (a and b and a!=b),f'Email thuộc {a} nhưng Telegram thuộc {b}. Kiểm tra lại.')
     return a or b
-def quick(s,nm,mail,tele,ch,m,amt,ref,joined=True,key=None):
+def quick(s,nm,mail,tele,ch,m,amt,ref,joined=True,key=None,auto=None,at=None):
     f,v=contact(tele);require(mail.strip(),'Nhập email Ko-fi');require(v,'Nhập Telegram của khách')
     old=find(s,mail,tele);require(not key or old in (None,key),f'Thông tin này thuộc khách {old}. Kiểm tra lại.');key=key or old
     p=dict(s['people'][key]) if key else dict(lang=langs[ch])
@@ -144,8 +144,9 @@ def quick(s,nm,mail,tele,ch,m,amt,ref,joined=True,key=None):
         p[k]=p.get(k) or x
     p['name']=p.get('name') or nm
     key=person(s,p,key);verify(s['people'][key])
-    pay(s,key,ch,stamp(),amt,ref,m)
-    if joined:a=s['people'][key]['subs'][str(ch)];a['joined']=a['ever']=True
+    pay(s,key,ch,at or stamp(),amt,ref,m);a=s['people'][key]['subs'][str(ch)]
+    if joined:a['joined']=a['ever']=True
+    if auto is not None:a['auto']=auto
     return key
 def refund(s,t,n,remove=False):
     left=t['amt']-sum(a['amt'] for a in t['refunds'])
@@ -153,7 +154,7 @@ def refund(s,t,n,remove=False):
     t['refunds'].append(dict(at=stamp(),amt=n))
     if n==left and remove:
         a=s['people'][t['id']]['subs'][str(t['ch'])]
-        a['end']=min(today(),a['end']);a['force']=a['joined']
+        a['end']=min(today(),a['end']);a['force']=a['joined'];a['auto']=False
 def tasks(s):
     for key,p in s['people'].items():
         for c,a in p['subs'].items():
@@ -161,16 +162,18 @@ def tasks(s):
             h=max(0,int((now()-datetime.fromisoformat(a['since'])).total_seconds()/3600))
             typ=''
             if n<=0:
-                if a['joined']:typ='Loại sau hoàn tiền' if a['force'] else 'Cần loại khỏi kênh'
+                if a.get('auto'):typ='Kiểm tra Ko-fi'
+                elif a['joined']:typ='Loại sau hoàn tiền' if a['force'] else 'Cần loại khỏi kênh'
             elif not p['verified']:typ='Chờ liên kết'
             elif not a['joined']:typ='Cần thêm lại' if a['ever'] else 'Chờ thêm vào kênh'
-            elif n<=3:typ='Nhắc 1 ngày' if n==1 else 'Nhắc 3 ngày'
+            elif n<=3 and not a.get('auto'):typ='Nhắc 1 ngày' if n==1 else 'Nhắc 3 ngày'
             token='|'.join([key,c,a['end'],typ])
             if typ and token not in s['done']:yield key,int(c),typ,h,n,token
 def complete(s,row):
     key,ch,typ,h,n,token=row
     require(any(t[-1]==token for t in tasks(s)),'Việc đã thay đổi, hãy tải lại')
     p=s['people'][key];a=p['subs'][str(ch)]
+    require(typ!='Kiểm tra Ko-fi','Kiểm tra Ko-fi rồi gia hạn hoặc bỏ dấu hàng tháng')
     if typ=='Chờ liên kết':verify(p)
     elif 'loại' in typ.lower():a['joined']=False;a['force']=False
     elif 'thêm' in typ:a['ever']=a['joined']=True
