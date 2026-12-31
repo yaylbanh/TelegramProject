@@ -1,0 +1,23 @@
+﻿TRUONG REINO IMORTAL  |  MẪU MỤC LỤC
+Thay phần trong ngoặc vuông. Dùng Copy Post Link từ bài trong đúng kênh VIP. Không dùng liên kết Storage. Với phim lẻ, bỏ dòng mùa và thay danh sách tập bằng một liên kết xem phim.
+
+ENGLISH
+🎬 [Title] ([Year])
+Season 01 • [Number of episodes] episodes
+S01E01 — [Episode title] · [VIP English post link]
+S01E02 — [Episode title] · [VIP English post link]
+#Index #Season01
+
+PORTUGUÊS • BRASIL
+🎬 [Título] ([Ano])
+1ª temporada • [Número de episódios] episódios
+S01E01 — [Título do episódio] · [Link da publicação no VIP Português]
+S01E02 — [Título do episódio] · [Link da publicação no VIP Português]
+#Catalogo #Temporada01
+
+ESPAÑOL • MÉXICO
+🎬 [Título] ([Año])
+Temporada 1 • [Número de episodios] episodios
+S01E01 — [Título del episodio] · [Enlace a la publicación en VIP Español]
+S01E02 — [Título del episodio] · [Enlace a la publicación en VIP Español]
+#Catalogo #Temporada01

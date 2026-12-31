@@ -1,0 +1,33 @@
+TRI VIP MANAGER 1.0  |  Truong Reino Imortal
+
+Mở TRI-VIP-Manager.exe. Không cần đăng nhập. Ứng dụng không tự kết nối Ko-fi, PayPal hoặc Telegram. Nút Mở Telegram chuyển sang ứng dụng Telegram, không gửi tin nhắn.
+
+CÁCH NHANH (NÊN DÙNG)
+1. Khách nhắn Telegram: mở Ko-fi kiểm tra đúng email và đã nhận tiền.
+2. Thêm khách vào đúng kênh trên Telegram.
+3. Bấm + Khách mới, điền một bảng rồi Lưu. Khách cũ gia hạn cũng dùng bảng này, nhập cùng email. Ngày thu là lúc bấm Lưu.
+4. Mỗi sáng mở app: khách cần xử lý nằm trên cùng. Làm trên Telegram xong thì bấm Xong việc này.
+Phần dưới là cách làm chi tiết khi cần.
+
+LẦN ĐẦU
+• Vào Mục khác > Cài đặt, sửa tên kênh và giá theo Ko-fi. Giá có sẵn: 1 tháng 2.99 USD, 3 tháng 7.99 USD. Điền @username hỗ trợ của ông cho mẫu email nhận VIP.
+• Mặc định dữ liệu ở %LOCALAPPDATA%\TRI VIP Manager\tri.sqlite. Mỗi ngày chạy ứng dụng có một bản sao JSON. Muốn lưu ngoài máy, chọn thư mục riêng có đồng bộ OneDrive hoặc Drive, sau đó kiểm tra trạng thái đồng bộ. Không chia sẻ file Excel, SQLite hay JSON vì chứa dữ liệu khách chưa mã hóa.
+• Không dùng đồng thời trên nhiều máy. Không dùng thư mục đồng bộ làm nơi chạy cơ sở dữ liệu. Khôi phục thay toàn bộ danh sách, có bản sao trước khi thay.
+
+GHI NHẬN KHÁCH
+1. Kiểm tra tiền trong Ko-fi. Tìm mã giao dịch trong Giao dịch, tìm email ở Khách hàng để tránh tạo hồ sơ thứ hai. Với khách mới, vào Mục khác > Khách hàng nhấn Thêm hồ sơ và lưu. Có thể để trống ID nếu chưa biết.
+2. Chọn +1 tháng bên đúng kênh trong hồ sơ. Chọn kỳ hạn khác nếu cần, nhập mã giao dịch và số thu trước phí. Ngày giờ mặc định là giờ Việt Nam. Một mã giao dịch chỉ ghi được một lần cho một kênh. Một khách có thể có các giao dịch độc lập cho ba kênh.
+3. Sau khi khách nhắn tin, so khớp với giao dịch thật. Ảnh biên lai không tự chứng minh quyền nhận VIP. Nếu chưa khớp, xác minh qua email thanh toán. Sửa hồ sơ, nhập ID hoặc username hoặc tên danh bạ, rồi Xác minh liên kết. Nên lưu tên theo mẫu TRI-001 | Tên. Telegram có thể không mở được bằng ID nếu chưa có liên hệ. Hãy tìm bằng username hoặc mã đã lưu.
+4. Duyệt đúng tài khoản vào đúng kênh bằng tay. Trên màn hình chính chọn dòng rồi bấm Xong việc này. Chỉ xác nhận nếu thực tế đã xong.
+5. Màn hình chính xếp việc cần làm lên đầu. Soạn tin chỉ sao chép nội dung. Nhắc trước 3 ngày (hoặc 2 nếu mở muộn) và 1 ngày. Ngày hết hạn là ngày ngừng truy cập từ 00:00 UTC+7. Gia hạn sớm cộng từ hạn cũ. Khi hết hạn, tự kiểm tra và loại khách trên Telegram trước khi đánh dấu hoàn thành.
+
+NHẬP CSV
+• Chỉ dùng file giao dịch đã xác nhận, cùng một kênh, cùng kỳ hạn, USD, mỗi dòng một lần thu. Tách file nếu có nhiều kênh hoặc gói. Không nhập danh sách tổng hợp, khoản ủng hộ hay giao dịch treo.
+• Chọn dấu phân cách, mã hóa, gán cột theo tiêu đề thật. Bắt buộc mã giao dịch duy nhất, email, ngày và số tiền. Tên gói nếu gán phải trùng tên trong Cài đặt. Trạng thái nếu gán cần điền chính xác chữ tương ứng với thành công. Dữ liệu khác bị bỏ qua.
+• Chọn giờ nguồn UTC hoặc UTC+7 sau khi kiểm tra file. Nếu có Z hoặc múi giờ ISO thì tool ưu tiên độ lệch trong file. YYYY-MM-DD có thể kèm HH:MM:SS. Nếu chỉ có ngày, giờ chờ là ước tính từ đầu ngày nguồn.
+• Xem trước trước khi xác nhận. Khớp email không phân biệt hoa thường. Kiểm tra kỹ dòng gia hạn, không dùng chung email giữa nhiều khách. Mã trùng và dòng lỗi không được ghi. Khoản có ngày cũ hơn lần gần nhất vẫn được ghi, hạn được tính lại theo thứ tự ngày. Nếu hạn từng bị cắt do hoàn tiền, khoản bổ sung chỉ được tính kỳ của chính nó. Hoàn tác trực tiếp chỉ trước lần ghi tiếp theo. Nếu đã sửa tiếp, cân nhắc khôi phục bản trước nhập vì sẽ mất thay đổi mới hơn.
+• Chưa kiểm tra với file Ko-fi thật. Nên thử vài dòng trước khi nhập số lượng lớn.
+
+HOÀN TIỀN VÀ BÁO CÁO
+• Thực hiện hoàn tiền bên ngoài trước. Giao dịch > Ghi nhận hoàn tiền chỉ điều chỉnh sổ. Hoàn một phần giữ hạn. Nếu hoàn toàn bộ số dư còn lại, chọn Có để kết thúc quyền kênh ngay, kể cả kỳ trả trước. Chọn Không nếu khách còn quyền hợp lệ từ khoản khác. Kênh khác không thay đổi.
+• Tặng VIP không tăng doanh thu. Doanh thu theo tháng đã trừ khoản hoàn ghi nhận trong tháng, chưa trừ phí xử lý. Xuất Excel gồm toàn bộ hồ sơ, giao dịch và khoản hoàn, không giới hạn theo bộ lọc.

@@ -1,0 +1,14 @@
+# Dữ liệu khách, không đưa lên Git
+*.xlsx
+*.ndjson
+*.sqlite
+*.sqlite-*
+*.json
+*.csv
+outputs/tri-vip/Link-VIP-Stars.txt
+# File tạo ra khi chạy hoặc đóng gói
+__pycache__/
+*.exe
+.build/*
+!.build/vendor/
+!.build/loadtest.py
